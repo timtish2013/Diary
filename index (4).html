@@ -1,0 +1,1396 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>School Diary</title>
+<style>
+  :root {
+    --bg: #0a0b0d;
+    --bg-elev: rgba(20, 22, 26, 0.56);
+    --bg-elev-strong: rgba(26, 29, 35, 0.78);
+    --fg: #f4f5f7;
+    --muted: rgba(244, 245, 247, 0.56);
+    --faint: rgba(244, 245, 247, 0.14);
+    --border: rgba(255, 255, 255, 0.14);
+    --accent: #ffffff;
+    --accent-fg: #0a0b0d;
+    --radius: 22px;
+    --glass-blur: 18px;
+    --fog: 0.24;
+    --anim-speed: 1;
+    --ui-scale: 1;
+    --clock-size: 64px;
+    --clock-weight: 600;
+    --clock-font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+    --clock-align: left;
+  }
+
+  html[data-theme="light"] {
+    --bg: #eceef2;
+    --bg-elev: rgba(255, 255, 255, 0.62);
+    --bg-elev-strong: rgba(255, 255, 255, 0.84);
+    --fg: #111317;
+    --muted: rgba(17, 19, 23, 0.56);
+    --faint: rgba(17, 19, 23, 0.1);
+    --border: rgba(17, 19, 23, 0.12);
+    --accent: #111317;
+    --accent-fg: #ffffff;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+    font-size: calc(15px * var(--ui-scale));
+    line-height: 1.45;
+    overflow-x: hidden;
+  }
+
+  #sd-rain-canvas,
+  #sd-ripple-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  #sd-rain-canvas { z-index: 0; }
+  #sd-ripple-canvas { z-index: 9999; }
+
+  .app {
+    position: relative;
+    z-index: 2;
+    max-width: 780px;
+    margin: 0 auto;
+    padding: max(20px, env(safe-area-inset-top)) 16px calc(98px + env(safe-area-inset-bottom));
+  }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+  }
+
+  .brand {
+    font-size: 13px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  .greeting {
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .card {
+    position: relative;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    backdrop-filter: blur(var(--glass-blur));
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+    margin-bottom: 14px;
+  }
+
+  html[data-glass="off"] .card,
+  html[data-glass="off"] .tabbar,
+  html[data-glass="off"] .btn {
+    background: var(--bg-elev-strong);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+    font-weight: 600;
+  }
+
+  .clock-value {
+    font-family: var(--clock-font);
+    font-size: var(--clock-size);
+    font-weight: var(--clock-weight);
+    line-height: 1.02;
+    letter-spacing: -0.03em;
+    text-align: var(--clock-align);
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+  }
+
+  .clock-sub {
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    text-align: var(--clock-align);
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .grid-2 .card {
+    margin-bottom: 0;
+  }
+
+  .stat-num {
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stat-label {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .btn {
+    position: relative;
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--bg-elev);
+    color: var(--fg);
+    border-radius: calc(var(--radius) * 0.72);
+    padding: 10px 14px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    backdrop-filter: blur(var(--glass-blur));
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+  }
+
+  .btn.primary {
+    background: var(--accent);
+    color: var(--accent-fg);
+    border-color: transparent;
+    font-weight: 600;
+  }
+
+  .btn.small {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+
+  .input,
+  .select,
+  .textarea {
+    width: 100%;
+    border: 1px solid var(--border);
+    background: var(--faint);
+    color: var(--fg);
+    border-radius: calc(var(--radius) * 0.65);
+    padding: 10px 12px;
+    font: inherit;
+    font-size: 14px;
+    outline: none;
+  }
+
+  .textarea {
+    min-height: 78px;
+    resize: vertical;
+  }
+
+  .select option {
+    background: #14161a;
+    color: #f4f5f7;
+  }
+
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .list-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) * 0.72);
+    background: var(--faint);
+  }
+
+  .item-title {
+    font-weight: 600;
+    font-size: 14px;
+  }
+
+  .item-meta {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .done {
+    text-decoration: line-through;
+    opacity: 0.52;
+  }
+
+  .day-pills {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    margin-bottom: 12px;
+  }
+
+  .pill {
+    position: relative;
+    border: 1px solid var(--border);
+    background: var(--bg-elev);
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 7px 12px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    flex: 0 0 auto;
+  }
+
+  .pill.active {
+    background: var(--accent);
+    color: var(--accent-fg);
+    border-color: transparent;
+  }
+
+  .timer-display {
+    font-size: 46px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    padding: 12px 0;
+  }
+
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--faint);
+  }
+
+  .setting-row:last-child { border-bottom: none; }
+
+  .setting-label {
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .setting-hint {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  input[type="range"] {
+    width: 140px;
+    accent-color: var(--fg);
+  }
+
+  .tabbar {
+    position: fixed;
+    left: 50%;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    z-index: 40;
+    width: min(calc(100% - 24px), 560px);
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+    padding: 6px;
+    border-radius: calc(var(--radius) * 0.95);
+    border: 1px solid var(--border);
+    background: var(--bg-elev-strong);
+    backdrop-filter: blur(var(--glass-blur));
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+  }
+
+  .tab {
+    position: relative;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 9px 4px;
+    border-radius: calc(var(--radius) * 0.72);
+    cursor: pointer;
+  }
+
+  .tab.active {
+    background: var(--faint);
+    color: var(--fg);
+  }
+
+  .sd-film-host {
+    position: relative;
+  }
+
+  .sd-film-ring {
+    position: absolute;
+    inset: -3px;
+    width: calc(100% + 6px);
+    height: calc(100% + 6px);
+    pointer-events: none;
+    overflow: visible;
+    z-index: 3;
+  }
+
+  @media (min-width: 760px) {
+    .app { padding-top: 28px; }
+    .clock-value { font-size: calc(var(--clock-size) * 1.12); }
+  }
+
+  @media (hover: none) and (pointer: coarse) {
+    .sd-film-ring {
+      inset: -2px;
+      width: calc(100% + 4px);
+      height: calc(100% + 4px);
+    }
+  }
+</style>
+</head>
+<body>
+<canvas id="sd-rain-canvas" aria-hidden="true"></canvas>
+<canvas id="sd-ripple-canvas" aria-hidden="true"></canvas>
+
+<div class="app">
+  <header class="topbar">
+    <div class="brand">School Diary</div>
+    <div class="greeting" id="greetingText">Добрый вечер!</div>
+  </header>
+
+  <main>
+    <section class="view active" id="view-home">
+      <div class="card">
+        <div class="eyebrow">Твоё время</div>
+        <div class="clock-value" id="clockDisplay">20:10</div>
+        <div class="clock-sub" id="dateDisplay">Четверг</div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="eyebrow">Сегодня</div>
+          <div class="stat-num" id="todayCount">0</div>
+          <div class="stat-label">уроков</div>
+        </div>
+        <div class="card">
+          <div class="eyebrow">Заметки</div>
+          <div class="stat-num" id="notesCount">0</div>
+          <div class="stat-label">записей</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="eyebrow">Ближайший урок</div>
+        <div class="item-title" id="nextLessonTitle">На сегодня уроки закончились</div>
+        <div class="item-meta" id="nextLessonMeta">Добавь расписание во вкладке «Уроки»</div>
+      </div>
+
+      <div class="grid-2">
+        <button type="button" class="btn" data-go="lessons">Расписание</button>
+        <button type="button" class="btn" data-go="notes">Заметки</button>
+      </div>
+      <div class="row">
+        <button type="button" class="btn" style="flex:1" data-go="tools">Таймер</button>
+      </div>
+    </section>
+
+    <section class="view" id="view-lessons">
+      <div class="card">
+        <div class="eyebrow">Расписание</div>
+        <div class="day-pills" id="dayPills"></div>
+        <div class="stack" id="lessonsList"></div>
+      </div>
+
+      <div class="card">
+        <div class="eyebrow">Добавить урок</div>
+        <form id="lessonForm" class="stack">
+          <input class="input" id="lessonSubject" placeholder="Предмет" required>
+          <div class="grid-2" style="margin-bottom:0">
+            <input class="input" id="lessonTime" type="time" value="08:30" required>
+            <input class="input" id="lessonRoom" placeholder="Кабинет">
+          </div>
+          <input class="input" id="lessonHw" placeholder="Домашнее задание (необязательно)">
+          <button class="btn primary" type="submit">Сохранить урок</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="view" id="view-notes">
+      <div class="card">
+        <div class="eyebrow">Новая заметка</div>
+        <form id="noteForm" class="stack">
+          <textarea class="textarea" id="noteText" placeholder="Текст заметки или #тег..." required></textarea>
+          <button class="btn primary" type="submit">Добавить запись</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="eyebrow">Заметки</div>
+        <div class="stack" id="notesList"></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-tools">
+      <div class="card">
+        <div class="eyebrow">Таймер перемены и фокуса</div>
+        <div class="timer-display" id="timerDisplay">10:00</div>
+        <div class="row" style="justify-content:center;flex-wrap:wrap;margin-bottom:10px">
+          <button type="button" class="btn small" data-preset="5">5 мин</button>
+          <button type="button" class="btn small" data-preset="10">10 мин</button>
+          <button type="button" class="btn small" data-preset="15">15 мин</button>
+          <button type="button" class="btn small" data-preset="25">25 мин</button>
+          <button type="button" class="btn small" data-preset="45">45 мин</button>
+        </div>
+        <div class="row" style="justify-content:center">
+          <button type="button" class="btn primary" id="timerToggle">Старт</button>
+          <button type="button" class="btn" id="timerReset">Сброс</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-settings">
+      <div class="card">
+        <div class="eyebrow">Внешний вид и вода</div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Тема</div>
+            <div class="setting-hint">Монохром тёмная или светлая</div>
+          </div>
+          <button type="button" class="btn small" id="themeBtn">Тёмная</button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Жидкое стекло</div>
+            <div class="setting-hint">Матовое размытие панелей</div>
+          </div>
+          <button type="button" class="btn small" id="glassBtn">Вкл.</button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Водяная плёнка</div>
+            <div class="setting-hint" id="filmHint">35% (всегда активна)</div>
+          </div>
+          <input type="range" id="filmRange" min="0" max="100" value="35">
+        </div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Запотевание стекла</div>
+            <div class="setting-hint" id="fogHint">24%</div>
+          </div>
+          <input type="range" id="fogRange" min="0" max="60" value="24">
+        </div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Скругление карточек</div>
+            <div class="setting-hint" id="radiusHint">22 px</div>
+          </div>
+          <input type="range" id="radiusRange" min="6" max="28" value="22">
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="eyebrow">Часы</div>
+        <div class="setting-row">
+          <div class="setting-label">Формат времени</div>
+          <button type="button" class="btn small" id="formatBtn">24 ч</button>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label">Секунды</div>
+          <button type="button" class="btn small" id="secondsBtn">Выкл.</button>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label">Размер часов</div>
+          <input type="range" id="clockSizeRange" min="44" max="88" value="64">
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="eyebrow">Данные</div>
+        <div class="row" style="flex-wrap:wrap">
+          <button type="button" class="btn" id="exportBtn">Экспорт JSON</button>
+          <label class="btn" style="display:inline-flex;align-items:center">
+            Импорт JSON
+            <input type="file" id="importInput" accept="application/json" style="display:none">
+          </label>
+          <button type="button" class="btn" id="resetBtn">Сбросить данные</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<nav class="tabbar" aria-label="Навигация">
+  <button type="button" class="tab active" data-tab="home">Главная</button>
+  <button type="button" class="tab" data-tab="lessons">Уроки</button>
+  <button type="button" class="tab" data-tab="notes">Заметки</button>
+  <button type="button" class="tab" data-tab="tools">Ещё</button>
+  <button type="button" class="tab" data-tab="settings">Настройки</button>
+</nav>
+
+<script>
+(() => {
+  const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+  const STATE_KEY = 'sd_state_v2';
+
+  const defaultState = {
+    lessons: [
+      { id: 'l1', day: 3, subject: 'Алгебра', time: '08:30', room: '214', hw: '№ 142–145', done: false },
+      { id: 'l2', day: 3, subject: 'Физика', time: '09:25', room: '308', hw: 'Повторить § 12', done: false }
+    ],
+    notes: [],
+    selectedDay: (new Date().getDay() + 6) % 7 < 6 ? (new Date().getDay() + 6) % 7 : 0,
+    settings: {
+      theme: 'dark',
+      glass: true,
+      film: 35,
+      fog: 24,
+      radius: 22,
+      h24: true,
+      seconds: false,
+      clockSize: 64
+    }
+  };
+
+  function loadState() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(STATE_KEY) || 'null');
+      if (!parsed || typeof parsed !== 'object') return structuredClone(defaultState);
+      return {
+        ...structuredClone(defaultState),
+        ...parsed,
+        settings: { ...defaultState.settings, ...(parsed.settings || {}) }
+      };
+    } catch {
+      return structuredClone(defaultState);
+    }
+  }
+
+  let state = loadState();
+  function saveState() {
+    localStorage.setItem(STATE_KEY, JSON.stringify(state));
+  }
+
+  function applySettings() {
+    const s = state.settings;
+    const root = document.documentElement;
+    root.dataset.theme = s.theme;
+    root.dataset.glass = s.glass ? 'on' : 'off';
+    root.style.setProperty('--radius', `${s.radius}px`);
+    root.style.setProperty('--clock-size', `${s.clockSize}px`);
+    root.style.setProperty('--fog', String(s.fog / 100));
+
+    document.getElementById('themeBtn').textContent = s.theme === 'dark' ? 'Тёмная' : 'Светлая';
+    document.getElementById('glassBtn').textContent = s.glass ? 'Вкл.' : 'Выкл.';
+    document.getElementById('filmRange').value = s.film;
+    document.getElementById('filmHint').textContent = `${s.film}% (всегда активна)`;
+    document.getElementById('fogRange').value = s.fog;
+    document.getElementById('fogHint').textContent = `${s.fog}%`;
+    document.getElementById('radiusRange').value = s.radius;
+    document.getElementById('radiusHint').textContent = `${s.radius} px`;
+    document.getElementById('formatBtn').textContent = s.h24 ? '24 ч' : '12 ч';
+    document.getElementById('secondsBtn').textContent = s.seconds ? 'Вкл.' : 'Выкл.';
+    document.getElementById('clockSizeRange').value = s.clockSize;
+  }
+
+  function switchTab(name) {
+    document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
+    document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+    registerElements();
+  }
+
+  document.querySelectorAll('.tab').forEach((btn) => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+  document.querySelectorAll('[data-go]').forEach((btn) => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.go));
+  });
+
+  function updateClock() {
+    const now = new Date();
+    const h = now.getHours();
+    const greet = h < 6 ? 'Доброй ночи!' : h < 12 ? 'Доброе утро!' : h < 18 ? 'Добрый день!' : 'Добрый вечер!';
+    document.getElementById('greetingText').textContent = greet;
+    document.getElementById('clockDisplay').textContent = now.toLocaleTimeString('ru-RU', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: state.settings.seconds ? '2-digit' : undefined,
+      hour12: !state.settings.h24
+    });
+    const dStr = now.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
+    document.getElementById('dateDisplay').textContent = dStr.charAt(0).toUpperCase() + dStr.slice(1);
+  }
+
+  function renderHome() {
+    const todayIdx = (new Date().getDay() + 6) % 7;
+    const todayLessons = state.lessons
+      .filter((l) => l.day === todayIdx)
+      .sort((a, b) => a.time.localeCompare(b.time));
+    document.getElementById('todayCount').textContent = String(todayLessons.length);
+    document.getElementById('notesCount').textContent = String(state.notes.length);
+
+    const now = new Date();
+    const curMin = now.getHours() * 60 + now.getMinutes();
+    const next = todayLessons.find((l) => {
+      const [hh, mm] = l.time.split(':').map(Number);
+      return hh * 60 + mm >= curMin;
+    });
+    const titleEl = document.getElementById('nextLessonTitle');
+    const metaEl = document.getElementById('nextLessonMeta');
+    if (next) {
+      titleEl.textContent = `${next.time} · ${next.subject}`;
+      metaEl.textContent = [next.room ? `каб. ${next.room}` : '', next.hw ? `ДЗ: ${next.hw}` : ''].filter(Boolean).join(' · ') || 'Без заметок';
+    } else {
+      titleEl.textContent = 'На сегодня уроки закончились';
+      metaEl.textContent = 'Можно спокойно отдохнуть или разобрать заметки';
+    }
+  }
+
+  function renderLessons() {
+    const pills = document.getElementById('dayPills');
+    pills.innerHTML = '';
+    DAYS.forEach((d, idx) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `pill${state.selectedDay === idx ? ' active' : ''}`;
+      b.textContent = d;
+      b.addEventListener('click', () => {
+        state.selectedDay = idx;
+        saveState();
+        renderLessons();
+      });
+      pills.appendChild(b);
+    });
+
+    const list = document.getElementById('lessonsList');
+    const items = state.lessons
+      .filter((l) => l.day === state.selectedDay)
+      .sort((a, b) => a.time.localeCompare(b.time));
+    list.innerHTML = '';
+    if (!items.length) {
+      const empty = document.createElement('div');
+      empty.className = 'item-meta';
+      empty.textContent = 'На этот день уроков пока нет.';
+      list.appendChild(empty);
+    } else {
+      items.forEach((l) => {
+        const row = document.createElement('div');
+        row.className = 'list-item';
+
+        const left = document.createElement('div');
+        const t = document.createElement('div');
+        t.className = `item-title${l.done ? ' done' : ''}`;
+        t.textContent = `${l.time} · ${l.subject}`;
+        const m = document.createElement('div');
+        m.className = 'item-meta';
+        m.textContent = [l.room ? `каб. ${l.room}` : '', l.hw ? `ДЗ: ${l.hw}` : ''].filter(Boolean).join(' · ') || 'Без ДЗ';
+        left.append(t, m);
+
+        const actions = document.createElement('div');
+        actions.className = 'row';
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'btn small';
+        toggle.textContent = l.done ? 'Вернуть' : 'Готово';
+        toggle.addEventListener('click', () => {
+          l.done = !l.done;
+          saveState();
+          renderLessons();
+        });
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'btn small';
+        del.textContent = '×';
+        del.addEventListener('click', () => {
+          state.lessons = state.lessons.filter((x) => x.id !== l.id);
+          saveState();
+          renderLessons();
+          renderHome();
+        });
+        actions.append(toggle, del);
+
+        row.append(left, actions);
+        list.appendChild(row);
+      });
+    }
+    registerElements();
+  }
+
+  document.getElementById('lessonForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const subject = document.getElementById('lessonSubject').value.trim();
+    const time = document.getElementById('lessonTime').value;
+    const room = document.getElementById('lessonRoom').value.trim();
+    const hw = document.getElementById('lessonHw').value.trim();
+    if (!subject) return;
+    state.lessons.push({ id: `l_${Date.now()}`, day: state.selectedDay, subject, time, room, hw, done: false });
+    e.target.reset();
+    document.getElementById('lessonTime').value = '08:30';
+    saveState();
+    renderLessons();
+    renderHome();
+  });
+
+  function renderNotes() {
+    const list = document.getElementById('notesList');
+    list.innerHTML = '';
+    if (!state.notes.length) {
+      const empty = document.createElement('div');
+      empty.className = 'item-meta';
+      empty.textContent = 'Записей пока нет.';
+      list.appendChild(empty);
+    } else {
+      state.notes.forEach((n) => {
+        const row = document.createElement('div');
+        row.className = 'list-item';
+        const left = document.createElement('div');
+        const t = document.createElement('div');
+        t.className = 'item-title';
+        t.textContent = n.text;
+        const m = document.createElement('div');
+        m.className = 'item-meta';
+        m.textContent = n.created;
+        left.append(t, m);
+
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'btn small';
+        del.textContent = '×';
+        del.addEventListener('click', () => {
+          state.notes = state.notes.filter((x) => x.id !== n.id);
+          saveState();
+          renderNotes();
+          renderHome();
+        });
+        row.append(left, del);
+        list.appendChild(row);
+      });
+    }
+    registerElements();
+  }
+
+  document.getElementById('noteForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = document.getElementById('noteText').value.trim();
+    if (!text) return;
+    state.notes.unshift({
+      id: `n_${Date.now()}`,
+      text,
+      created: new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+    });
+    e.target.reset();
+    saveState();
+    renderNotes();
+    renderHome();
+  });
+
+  let timerSec = 600;
+  let timerBase = 600;
+  let timerId = null;
+  function renderTimer() {
+    const mm = String(Math.floor(timerSec / 60)).padStart(2, '0');
+    const ss = String(timerSec % 60).padStart(2, '0');
+    document.getElementById('timerDisplay').textContent = `${mm}:${ss}`;
+    document.getElementById('timerToggle').textContent = timerId ? 'Пауза' : 'Старт';
+  }
+  document.querySelectorAll('[data-preset]').forEach((b) => {
+    b.addEventListener('click', () => {
+      clearInterval(timerId);
+      timerId = null;
+      timerBase = Number(b.dataset.preset) * 60;
+      timerSec = timerBase;
+      renderTimer();
+    });
+  });
+  document.getElementById('timerToggle').addEventListener('click', () => {
+    if (timerId) {
+      clearInterval(timerId);
+      timerId = null;
+    } else {
+      timerId = setInterval(() => {
+        if (timerSec > 0) {
+          timerSec -= 1;
+        } else {
+          clearInterval(timerId);
+          timerId = null;
+        }
+        renderTimer();
+      }, 1000);
+    }
+    renderTimer();
+  });
+  document.getElementById('timerReset').addEventListener('click', () => {
+    clearInterval(timerId);
+    timerId = null;
+    timerSec = timerBase;
+    renderTimer();
+  });
+
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark';
+    saveState();
+    applySettings();
+  });
+  document.getElementById('glassBtn').addEventListener('click', () => {
+    state.settings.glass = !state.settings.glass;
+    saveState();
+    applySettings();
+  });
+  document.getElementById('filmRange').addEventListener('input', (e) => {
+    state.settings.film = Number(e.target.value);
+    saveState();
+    applySettings();
+  });
+  document.getElementById('fogRange').addEventListener('input', (e) => {
+    state.settings.fog = Number(e.target.value);
+    saveState();
+    applySettings();
+  });
+  document.getElementById('radiusRange').addEventListener('input', (e) => {
+    state.settings.radius = Number(e.target.value);
+    saveState();
+    applySettings();
+  });
+  document.getElementById('formatBtn').addEventListener('click', () => {
+    state.settings.h24 = !state.settings.h24;
+    saveState();
+    applySettings();
+    updateClock();
+  });
+  document.getElementById('secondsBtn').addEventListener('click', () => {
+    state.settings.seconds = !state.settings.seconds;
+    saveState();
+    applySettings();
+    updateClock();
+  });
+  document.getElementById('clockSizeRange').addEventListener('input', (e) => {
+    state.settings.clockSize = Number(e.target.value);
+    saveState();
+    applySettings();
+  });
+  document.getElementById('exportBtn').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'school-diary-backup.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+  document.getElementById('importInput').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (parsed && typeof parsed === 'object') {
+        state = {
+          ...structuredClone(defaultState),
+          ...parsed,
+          settings: { ...defaultState.settings, ...(parsed.settings || {}) }
+        };
+        saveState();
+        applySettings();
+        renderHome();
+        renderLessons();
+        renderNotes();
+      }
+    } catch {}
+    e.target.value = '';
+  });
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    state = structuredClone(defaultState);
+    saveState();
+    applySettings();
+    renderHome();
+    renderLessons();
+    renderNotes();
+  });
+
+  // --- Реалистичный дождь по стеклу + постоянная водяная плёнка по краям (35%) + отклик на клик/тап ---
+  const rainCanvas = document.getElementById('sd-rain-canvas');
+  const rippleCanvas = document.getElementById('sd-ripple-canvas');
+  const rCtx = rainCanvas.getContext('2d');
+  const pCtx = rippleCanvas.getContext('2d');
+
+  let vw = 0;
+  let vh = 0;
+  let dpr = 1;
+  let isMobile = false;
+
+  const drops = [];
+  const microDrops = [];
+  const trails = [];
+  const ripples = [];
+  const splashes = [];
+  const clears = [];
+
+  function makeDrop(randomY = false) {
+    const r = (isMobile ? 2.1 : 2.4) + Math.random() * (isMobile ? 3.2 : 3.9);
+    return {
+      x: Math.random() * vw,
+      y: randomY ? Math.random() * vh : -24 - Math.random() * 110,
+      r,
+      vy: 0.24 + r * r * 0.068 + Math.random() * 0.22,
+      driftPhase: Math.random() * Math.PI * 2,
+      driftAmp: 0.14 + Math.random() * 0.18,
+      stall: Math.random() * 160,
+      trailTimer: 0
+    };
+  }
+
+  function makeMicro() {
+    return {
+      x: Math.random() * vw,
+      y: Math.random() * vh,
+      r: 0.65 + Math.random() * 1.15,
+      a: 0.22 + Math.random() * 0.34
+    };
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    vw = window.innerWidth;
+    vh = window.innerHeight;
+    isMobile = vw < 768 || window.matchMedia('(pointer: coarse)').matches;
+
+    for (const c of [rainCanvas, rippleCanvas]) {
+      c.width = Math.round(vw * dpr);
+      c.height = Math.round(vh * dpr);
+      c.style.width = `${vw}px`;
+      c.style.height = `${vh}px`;
+    }
+    rCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    pCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const dropTarget = isMobile ? 30 : 54;
+    while (drops.length < dropTarget) drops.push(makeDrop(true));
+    if (drops.length > dropTarget) drops.length = dropTarget;
+
+    const microTarget = isMobile ? 75 : 145;
+    microDrops.length = 0;
+    for (let i = 0; i < microTarget; i++) microDrops.push(makeMicro());
+  }
+
+  const TARGET_SELECTOR = '.card, .btn, .pill, .tab, .list-item';
+  const hosts = new Map();
+
+  function buildPerimeterPoints(w, h, rad, pad, count) {
+    const pts = [];
+    const x0 = pad;
+    const y0 = pad;
+    const rw = w - pad * 2;
+    const rh = h - pad * 2;
+    const r = Math.max(4, Math.min(rad, rw / 2, rh / 2));
+    const sx = Math.max(0, rw - 2 * r);
+    const sy = Math.max(0, rh - 2 * r);
+    const arc = 0.5 * Math.PI * r;
+    const perim = 2 * (sx + sy) + 4 * arc;
+
+    for (let i = 0; i < count; i++) {
+      let d = (i / count) * perim;
+      let x = x0 + r, y = y0, nx = 0, ny = -1;
+      if (d < sx) {
+        x = x0 + r + d; y = y0; nx = 0; ny = -1;
+      } else if ((d -= sx) < arc) {
+        const a = -Math.PI / 2 + d / r;
+        x = x0 + rw - r + Math.cos(a) * r;
+        y = y0 + r + Math.sin(a) * r;
+        nx = Math.cos(a); ny = Math.sin(a);
+      } else if ((d -= arc) < sy) {
+        x = x0 + rw; y = y0 + r + d; nx = 1; ny = 0;
+      } else if ((d -= sy) < arc) {
+        const a = d / r;
+        x = x0 + rw - r + Math.cos(a) * r;
+        y = y0 + rh - r + Math.sin(a) * r;
+        nx = Math.cos(a); ny = Math.sin(a);
+      } else if ((d -= arc) < sx) {
+        x = x0 + rw - r - d; y = y0 + rh; nx = 0; ny = 1;
+      } else if ((d -= sx) < arc) {
+        const a = Math.PI / 2 + d / r;
+        x = x0 + r + Math.cos(a) * r;
+        y = y0 + rh - r + Math.sin(a) * r;
+        nx = Math.cos(a); ny = Math.sin(a);
+      } else if ((d -= arc) < sy) {
+        x = x0; y = y0 + rh - r - d; nx = -1; ny = 0;
+      } else {
+        d -= sy;
+        const a = Math.PI + d / r;
+        x = x0 + r + Math.cos(a) * r;
+        y = y0 + r + Math.sin(a) * r;
+        nx = Math.cos(a); ny = Math.sin(a);
+      }
+      pts.push({ x, y, nx, ny });
+    }
+    return pts;
+  }
+
+  function closedSpline(pts) {
+    const n = pts.length;
+    if (n < 3) return '';
+    let d = '';
+    for (let i = 0; i < n; i++) {
+      const p0 = pts[(i - 1 + n) % n];
+      const p1 = pts[i];
+      const p2 = pts[(i + 1) % n];
+      const mx1 = (p0.x + p1.x) * 0.5;
+      const my1 = (p0.y + p1.y) * 0.5;
+      const mx2 = (p1.x + p2.x) * 0.5;
+      const my2 = (p1.y + p2.y) * 0.5;
+      if (i === 0) d += `M ${mx1.toFixed(2)} ${my1.toFixed(2)} `;
+      d += `Q ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} ${mx2.toFixed(2)} ${my2.toFixed(2)} `;
+    }
+    return d + 'Z';
+  }
+
+  function registerElements() {
+    document.querySelectorAll(TARGET_SELECTOR).forEach((el) => {
+      if (hosts.has(el)) return;
+      el.classList.add('sd-film-host');
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('class', 'sd-film-ring');
+      svg.setAttribute('aria-hidden', 'true');
+
+      const body = document.createElementNS(ns, 'path');
+      body.setAttribute('fill', 'none');
+      body.setAttribute('stroke-linecap', 'round');
+      body.setAttribute('stroke-linejoin', 'round');
+
+      const gleam = document.createElementNS(ns, 'path');
+      gleam.setAttribute('fill', 'none');
+      gleam.setAttribute('stroke-linecap', 'round');
+
+      svg.append(body, gleam);
+      el.appendChild(svg);
+
+      hosts.set(el, {
+        svg,
+        body,
+        gleam,
+        phase: Math.random() * Math.PI * 2,
+        impulse: 0,
+        hitAngle: 0
+      });
+    });
+  }
+
+  function onPointer(e) {
+    const x = e.clientX;
+    const y = e.clientY;
+    ripples.push({ x, y, r: 4, maxR: isMobile ? 56 : 74, alpha: 0.78 });
+    clears.push({ x, y, r: isMobile ? 48 : 66, alpha: 1 });
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI * 2 * i) / 6 + (Math.random() - 0.5) * 0.45;
+      const sp = 0.9 + Math.random() * 1.45;
+      splashes.push({
+        x, y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        r: 1.05 + Math.random() * 1.25,
+        alpha: 0.78
+      });
+    }
+    hosts.forEach((st, el) => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const cx = Math.max(rect.left, Math.min(x, rect.right));
+      const cy = Math.max(rect.top, Math.min(y, rect.bottom));
+      const dist = Math.hypot(x - cx, y - cy);
+      if (dist < 120) {
+        st.impulse = Math.min(1.6, st.impulse + (1 - dist / 120) * 1.3);
+        st.hitAngle = Math.atan2(y - (rect.top + rect.height / 2), x - (rect.left + rect.width / 2));
+      }
+    });
+  }
+
+  window.addEventListener('pointerdown', onPointer, { passive: true });
+  window.addEventListener('resize', resize, { passive: true });
+
+  function drawGlassDrop(ctx, x, y, r, light) {
+    const rx = r * 0.86;
+    const ry = r * 1.18;
+
+    ctx.save();
+    // Мягкая тень преломления под каплей
+    ctx.fillStyle = light ? 'rgba(18, 22, 28, 0.24)' : 'rgba(0, 0, 0, 0.42)';
+    ctx.beginPath();
+    ctx.ellipse(x + r * 0.14, y + r * 0.24, rx * 0.96, ry * 0.95, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Объёмная линза капли
+    const bodyGrad = ctx.createRadialGradient(
+      x - rx * 0.3,
+      y - ry * 0.32,
+      r * 0.1,
+      x,
+      y,
+      ry * 1.08
+    );
+    if (light) {
+      bodyGrad.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+      bodyGrad.addColorStop(0.42, 'rgba(210, 218, 228, 0.26)');
+      bodyGrad.addColorStop(0.84, 'rgba(42, 50, 62, 0.26)');
+      bodyGrad.addColorStop(1, 'rgba(18, 22, 28, 0.46)');
+    } else {
+      bodyGrad.addColorStop(0, 'rgba(255, 255, 255, 0.46)');
+      bodyGrad.addColorStop(0.38, 'rgba(170, 186, 206, 0.12)');
+      bodyGrad.addColorStop(0.84, 'rgba(210, 226, 245, 0.24)');
+      bodyGrad.addColorStop(1, 'rgba(255, 255, 255, 0.42)');
+    }
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.moveTo(x, y - ry * 1.12);
+    ctx.bezierCurveTo(x + rx * 1.05, y - ry * 0.35, x + rx * 1.08, y + ry * 0.85, x, y + ry);
+    ctx.bezierCurveTo(x - rx * 1.08, y + ry * 0.85, x - rx * 1.05, y - ry * 0.35, x, y - ry * 1.12);
+    ctx.fill();
+
+    // Нижняя каустика (собранный свет внизу капли)
+    ctx.fillStyle = light ? 'rgba(255, 255, 255, 0.72)' : 'rgba(232, 242, 255, 0.48)';
+    ctx.beginPath();
+    ctx.ellipse(x, y + ry * 0.56, rx * 0.48, ry * 0.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Верхний зеркальный блик
+    ctx.fillStyle = light ? 'rgba(255, 255, 255, 0.96)' : 'rgba(255, 255, 255, 0.84)';
+    ctx.beginPath();
+    ctx.ellipse(x - rx * 0.3, y - ry * 0.34, rx * 0.22, ry * 0.16, -0.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  applySettings();
+  updateClock();
+  renderHome();
+  renderLessons();
+  renderNotes();
+  renderTimer();
+  resize();
+  registerElements();
+  setInterval(updateClock, 1000);
+
+  let t = 0;
+  function frame() {
+    t += 0.022;
+    const light = state.settings.theme === 'light';
+    const fogAlpha = state.settings.fog / 100;
+    const strength = state.settings.film;
+
+    rCtx.clearRect(0, 0, vw, vh);
+
+    // Глубина ночного/пасмурного окна
+    const bgGrad = rCtx.createRadialGradient(vw * 0.26, vh * 0.18, 20, vw * 0.5, vh * 0.5, Math.max(vw, vh) * 0.85);
+    if (light) {
+      bgGrad.addColorStop(0, `rgba(255,255,255,${(fogAlpha * 0.85).toFixed(3)})`);
+      bgGrad.addColorStop(1, `rgba(205,212,222,${(fogAlpha * 0.95).toFixed(3)})`);
+    } else {
+      bgGrad.addColorStop(0, `rgba(195,210,230,${(fogAlpha * 0.24).toFixed(3)})`);
+      bgGrad.addColorStop(1, `rgba(8,10,14,${(fogAlpha * 0.85).toFixed(3)})`);
+    }
+    rCtx.fillStyle = bgGrad;
+    rCtx.fillRect(0, 0, vw, vh);
+
+    // Мелкая роса на стекле
+    rCtx.fillStyle = light ? 'rgba(255,255,255,0.48)' : 'rgba(220,234,250,0.22)';
+    for (let i = 0; i < microDrops.length; i++) {
+      const m = microDrops[i];
+      rCtx.beginPath();
+      rCtx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+      rCtx.fill();
+    }
+
+    // Протёртые кружки от кликов/касаний
+    for (let i = clears.length - 1; i >= 0; i--) {
+      const c = clears[i];
+      c.alpha -= 0.006;
+      if (c.alpha <= 0) {
+        clears.splice(i, 1);
+        continue;
+      }
+      rCtx.save();
+      rCtx.globalCompositeOperation = 'destination-out';
+      const g = rCtx.createRadialGradient(c.x, c.y, 0, c.x, c.y, c.r);
+      g.addColorStop(0, `rgba(0,0,0,${(c.alpha * 0.82).toFixed(3)})`);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      rCtx.fillStyle = g;
+      rCtx.beginPath();
+      rCtx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+      rCtx.fill();
+      rCtx.restore();
+    }
+
+    // Влажные следы за стекающими каплями
+    for (let i = trails.length - 1; i >= 0; i--) {
+      const tr = trails[i];
+      tr.alpha -= 0.0045;
+      if (tr.alpha <= 0) {
+        trails.splice(i, 1);
+        continue;
+      }
+      rCtx.fillStyle = light
+        ? `rgba(255, 255, 255, ${(tr.alpha * 0.42).toFixed(3)})`
+        : `rgba(218, 232, 248, ${(tr.alpha * 0.22).toFixed(3)})`;
+      rCtx.beginPath();
+      rCtx.arc(tr.x, tr.y, tr.r, 0, Math.PI * 2);
+      rCtx.fill();
+    }
+
+    // Капли со слиянием и рывками поверхностного натяжения
+    for (let i = 0; i < drops.length; i++) {
+      const d = drops[i];
+      if (d.stall > 0) {
+        d.stall -= 1;
+      } else {
+        const slip = 0.55 + 0.65 * Math.max(0, Math.sin(t * 2.1 + d.driftPhase));
+        d.y += d.vy * slip;
+        d.x += Math.sin(t * 1.3 + d.driftPhase) * d.driftAmp;
+        d.trailTimer += d.vy * slip;
+        if (d.trailTimer > d.r * 1.45) {
+          d.trailTimer = 0;
+          trails.push({ x: d.x, y: d.y - d.r * 0.9, r: d.r * 0.25, alpha: 0.65 });
+        }
+      }
+
+      for (let j = i + 1; j < drops.length; j++) {
+        const o = drops[j];
+        const dist = Math.hypot(d.x - o.x, d.y - o.y);
+        if (dist < (d.r + o.r) * 0.88) {
+          d.r = Math.min(6.4, Math.hypot(d.r, o.r));
+          d.vy = Math.max(d.vy, o.vy) + 0.26;
+          d.stall = 0;
+          drops[j] = makeDrop(false);
+        }
+      }
+
+      if (d.y > vh + 28) {
+        drops[i] = makeDrop(false);
+        continue;
+      }
+      drawGlassDrop(rCtx, d.x, d.y, d.r, light);
+    }
+
+    // Неподвижные карточки + постоянная водяная плёнка по краям (35% по умолчанию)
+    const ampBase = (strength / 100) * (isMobile ? 2.6 : 3.2);
+    const bodyColor = light ? 'rgba(26, 32, 40, 0.28)' : 'rgba(235, 245, 255, 0.30)';
+    const gleamColor = light ? 'rgba(255, 255, 255, 0.68)' : 'rgba(255, 255, 255, 0.46)';
+
+    hosts.forEach((st, el) => {
+      if (!el.isConnected) {
+        hosts.delete(el);
+        return;
+      }
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 18 || rect.height < 18 || rect.bottom < -20 || rect.top > vh + 20) return;
+
+      st.impulse *= 0.92;
+      const pad = isMobile ? 2 : 3;
+      const sw = rect.width + pad * 2;
+      const sh = rect.height + pad * 2;
+      const rad = parseFloat(getComputedStyle(el).borderTopLeftRadius) || state.settings.radius;
+      const count = rect.width > 200 ? 44 : 26;
+      const base = buildPerimeterPoints(sw, sh, rad, pad, count);
+      const amp = ampBase + st.impulse * 2.2;
+
+      const waved = base.map((p, idx) => {
+        const theta = (idx / count) * Math.PI * 2;
+        const w1 = Math.sin(theta * 3 + t * 2.1 + st.phase);
+        const w2 = Math.cos(theta * 5 - t * 1.65 + st.phase * 0.7) * 0.55;
+        const hit = st.impulse * Math.cos(theta - st.hitAngle) * 1.1;
+        const off = (w1 + w2) * 0.55 * amp + hit;
+        return { x: p.x + p.nx * off, y: p.y + p.ny * off };
+      });
+
+      const d = closedSpline(waved);
+      st.svg.setAttribute('viewBox', `0 0 ${sw.toFixed(1)} ${sh.toFixed(1)}`);
+      st.body.setAttribute('d', d);
+      st.body.setAttribute('stroke', bodyColor);
+      st.body.setAttribute('stroke-width', (1.05 + (strength / 100) * 1.15).toFixed(2));
+
+      st.gleam.setAttribute('d', d);
+      st.gleam.setAttribute('stroke', gleamColor);
+      st.gleam.setAttribute('stroke-width', '0.8');
+      st.gleam.setAttribute('stroke-dasharray', `${(sw * 0.34).toFixed(0)} ${(sw * 1.6).toFixed(0)}`);
+      st.gleam.setAttribute('stroke-dashoffset', (-(t * 28 + st.phase * 40)).toFixed(1));
+    });
+
+    // Микро-анимация клика / нажатия
+    pCtx.clearRect(0, 0, vw, vh);
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      const rp = ripples[i];
+      rp.r += (rp.maxR - rp.r) * 0.11 + 0.45;
+      rp.alpha *= 0.91;
+      if (rp.alpha < 0.02) {
+        ripples.splice(i, 1);
+        continue;
+      }
+      pCtx.strokeStyle = light
+        ? `rgba(22, 28, 36, ${(rp.alpha * 0.42).toFixed(3)})`
+        : `rgba(240, 248, 255, ${(rp.alpha * 0.50).toFixed(3)})`;
+      pCtx.lineWidth = 1.25;
+      pCtx.beginPath();
+      pCtx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+      pCtx.stroke();
+    }
+    for (let i = splashes.length - 1; i >= 0; i--) {
+      const sp = splashes[i];
+      sp.x += sp.vx;
+      sp.y += sp.vy;
+      sp.vx *= 0.94;
+      sp.vy *= 0.94;
+      sp.alpha *= 0.9;
+      if (sp.alpha < 0.03) {
+        splashes.splice(i, 1);
+        continue;
+      }
+      pCtx.fillStyle = light
+        ? `rgba(22, 28, 36, ${(sp.alpha * 0.56).toFixed(3)})`
+        : `rgba(245, 250, 255, ${(sp.alpha * 0.66).toFixed(3)})`;
+      pCtx.beginPath();
+      pCtx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+      pCtx.fill();
+    }
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
